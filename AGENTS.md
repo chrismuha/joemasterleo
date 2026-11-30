@@ -1,5 +1,9 @@
 # Repository instructions
 
+## Font sizes
+
+- Always specify font sizes in points (`pt`) in user interfaces, stylesheets, templates, documents, generated assets, and documentation. Convert point values only at the boundary of an API that requires a different unit.
+
 ## Push and release-note scope
 
 - When the user asks to push, default to all pending work in each repository covered by the request. Include all local commits awaiting push, staged and unstaged changes, and untracked project files that belong in Git. Review the full set, commit as needed, and verify the remote branch after pushing. For a suite-wide or organization-wide push, inspect every repository in that scope. Honor any narrower scope the user specifies.
