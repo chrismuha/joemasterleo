@@ -25,3 +25,8 @@
 ## Custom macOS DMG icons
 
 - Preserve each project's custom macOS DMG volume icon across all repositories and packaging changes. Keep the icon asset and its active build configuration, including any hidden volume icon metadata. Disable, remove, or replace it with a generic icon only when the user explicitly requests that change. When verifying a requested DMG build, confirm the mounted volume displays the custom icon in Finder.
+
+## Installer staging and macOS presentation
+
+- Keep release archives, distribution and app-update folders clear of hidden staging directories. Use machine-local staging whenever possible. When an atomic copy needs a temporary sibling, remove the staging file or directory in a cleanup handler on success, failure, or interruption. Before completing delivery, verify no build-created staging items remain. Remove verified-empty installer staging folders, including old `.profit-pulse-install-*` folders. Inspect nonempty folders before removal and preserve any unverified files. Keep required DMG metadata inside the disk image.
+- Use a continuous light-gray background across the Finder content area of macOS installers. Show the app, centered drag arrow, and Applications shortcut together at the default opening size without clipped labels or content scrolling. Give the background enough gray padding for resized windows without enlarging the opening window. Keep support files hidden in Finder's normal view and preserve the project's custom mounted volume icon. Verify the opening window and mounted volume icon in Finder during installer verification.
