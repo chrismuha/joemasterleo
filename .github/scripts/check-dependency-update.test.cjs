@@ -19,20 +19,69 @@ test('workflow checks accept only action version changes', () => {
   assert.doesNotThrow(() => guard.workflow(before,before.replace('@v7','@v7.0.1')));
   for(const after of [before.replace('@v7','@v8'),before.replace('npm ci','npm update'),before.replace('actions/checkout','other/action')]) assert.throws(() => guard.workflow(before,after));
 });
-test('real commit comparisons reject source changes and transitive lockfile downgrades', () => {
-  const dir=mkdtempSync(join(tmpdir(),'dependency-guard-'));
-  const git=(...args)=>execFileSync('git',['-C',dir,...args],{encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
-  const commit=()=>{git('add','.');git('-c','user.name=Test','-c','user.email=test@localhost','commit','--quiet','-m','fixture');return git('rev-parse','HEAD');};
-  const run=(base,head)=>execFileSync(process.execPath,[join(__dirname,'check-dependency-update.cjs'),base,head],{cwd:dir,stdio:'pipe'});
+function withRepository(runTest) {
+  const dir = mkdtempSync(join(tmpdir(), 'dependency-guard-'));
+  const git = (...args) => execFileSync('git', ['-C', dir, ...args], {
+    encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
+  const commit = (file, contents) => {
+    writeFileSync(join(dir, file), contents);
+    git('add', '.');
+    git('-c', 'user.name=Test', '-c', 'user.email=test@localhost', 'commit', '--quiet',
+      '-m', 'Update test fixture', '-m', `- Change ${file} for the dependency check`);
+    return git('rev-parse', 'HEAD');
+  };
+  const run = (base, head) => execFileSync(process.execPath,
+    [join(__dirname, 'check-dependency-update.cjs'), base, head], { cwd: dir, stdio: 'pipe' });
+  const lock = version => JSON.stringify({
+    lockfileVersion: 3, packages: { 'node_modules/a': { version } },
+  });
   try {
-    git('init','--quiet');
-    const pkg={dependencies:{a:'^1.0.0'}};
-    writeFileSync(join(dir,'package.json'),JSON.stringify(pkg));
-    writeFileSync(join(dir,'package-lock.json'),JSON.stringify({lockfileVersion:3,packages:{'':pkg,'node_modules/a':{version:'1.0.0'}}}));
-    writeFileSync(join(dir,'app.js'),'original');const base=commit();
-    writeFileSync(join(dir,'package.json'),JSON.stringify({dependencies:{a:'^1.1.0'}}));const safe=commit();assert.doesNotThrow(()=>run(base,safe));
-    writeFileSync(join(dir,'app.js'),'modified');const source=commit();assert.throws(()=>run(safe,source));
-    writeFileSync(join(dir,'package-lock.json'),JSON.stringify({lockfileVersion:3,packages:{'':pkg,'node_modules/a':{version:'0.9.0'}}}));const lock=commit();assert.throws(()=>run(source,lock));
-    mkdirSync(join(dir,'data'));writeFileSync(join(dir,'data','database.json'),'{}');const data=commit();assert.throws(()=>run(lock,data));
-  } finally {rmSync(dir,{recursive:true,force:true});}
+    git('init', '--quiet');
+    writeFileSync(join(dir, 'app.js'), 'original');
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { a: '^1.0.0' } }));
+    writeFileSync(join(dir, 'BUILD_VERIFICATION.json'), '{"build":1}');
+    const base = commit('package-lock.json', lock('1.0.0'));
+    runTest({ base, git, commit, run, lock, dir });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('real commits reject source changes, added files and transitive downgrades', () => {
+  withRepository(({ base, commit, run, lock, dir }) => {
+    const safe = commit('package.json', JSON.stringify({ dependencies: { a: '^1.1.0' } }));
+    assert.doesNotThrow(() => run(base, safe));
+    const source = commit('app.js', 'modified');
+    assert.throws(() => run(safe, source), /Unrelated file requires review: app.js/);
+    const newer = commit('package-lock.json', lock('1.2.0'));
+    const older = commit('package-lock.json', lock('1.1.0'));
+    assert.throws(() => run(newer, older), /Dependency downgrade requires review/);
+    mkdirSync(join(dir, 'data'));
+    const data = commit('data/database.json', '{}');
+    assert.throws(() => run(older, data), /Added, removed, or renamed file/);
+  });
+});
+
+test('a build record changed only on main does not block a lockfile update', () => {
+  withRepository(({ base, git, commit, run, lock }) => {
+    const main = commit('BUILD_VERIFICATION.json', '{"build":2}');
+    git('checkout', '--quiet', '--detach', base);
+    const update = commit('package-lock.json', lock('1.1.0'));
+    assert.doesNotThrow(() => run(main, update));
+    assert.throws(() => run(main, base), /No dependency changes/);
+    const unrelated = commit('BUILD_VERIFICATION.json', '{"build":3}');
+    assert.throws(() => run(main, unrelated), /Unrelated file requires review: BUILD_VERIFICATION.json/);
+  });
+});
+
+test('conflicting lockfile changes block merging without modifying the checkout', () => {
+  withRepository(({ base, git, commit, run, lock }) => {
+    const main = commit('package-lock.json', lock('1.2.0'));
+    git('checkout', '--quiet', '--detach', base);
+    const update = commit('package-lock.json', lock('1.1.0'));
+    assert.throws(() => run(main, update), /merge-tree/);
+    assert.equal(git('status', '--porcelain'), '');
+    assert.equal(git('rev-parse', 'HEAD'), update);
+  });
 });

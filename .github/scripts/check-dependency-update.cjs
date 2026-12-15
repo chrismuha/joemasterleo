@@ -49,6 +49,17 @@ function workflow(before, after) {
 }
 function check(baseRef, headRef) {
   if (!/^[a-f0-9]{40}$/.test(baseRef || '') || !/^[a-f0-9]{40}$/.test(headRef || '')) fail('Exact base and head commits are required');
+  // Review only changes introduced by the PR, even when main has advanced.
+  const fork = git('merge-base', '--all', baseRef, headRef);
+  if (!/^[a-f0-9]{40}$/.test(fork)) fail('A unique merge base is required');
+  checkChanges(fork, headRef);
+  if (fork !== baseRef) {
+    // Also check what would land on main. Conflicts fail without touching the checkout.
+    const mergedTree = git('merge-tree', '--write-tree', baseRef, headRef);
+    checkChanges(baseRef, mergedTree);
+  }
+}
+function checkChanges(baseRef, headRef) {
   const changes = git('diff', '--name-status', '--no-renames', baseRef, headRef).split('\n').filter(Boolean);
   if (!changes.length) fail('No dependency changes');
   for (const line of changes) {
