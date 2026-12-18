@@ -14,15 +14,22 @@ function version(spec) {
   if (!match) fail(`Unrecognized version requires review: ${spec}`);
   return { range: match[1], numbers: match.slice(2).map(value => Number(value || 0)) };
 }
+// Only the workflow can separate review decisions from errors. The CLI stays strict.
+const reportDecision = require.main === module && process.argv[4] === '--github-actions';
+const reviewReasons = new Set();
+function requireReview(reason) {
+  if (!reportDecision) fail(reason);
+  reviewReasons.add(reason);
+}
 function safeVersion(before, after) {
   if (before === after) return;
   const a = version(before), b = version(after);
   if (a.range !== b.range) fail('Version range policy changed');
-  if (a.numbers[0] !== b.numbers[0]) fail('Major version change requires review');
-  if (a.numbers[0] === 0 && a.numbers[1] !== b.numbers[1]) fail('Pre-1.0 minor change requires review');
   for (let i = 0; i < 3; i++) {
     if (a.numbers[i] === b.numbers[i]) continue;
     if (b.numbers[i] < a.numbers[i]) fail('Dependency downgrade requires review');
+    if (i === 0) requireReview('Major version change requires review');
+    if (i === 1 && a.numbers[0] === 0) requireReview('Pre-1.0 minor change requires review');
     return;
   }
 }
@@ -80,7 +87,23 @@ function checkChanges(baseRef, headRef) {
   }
 }
 if (require.main === module) {
-  try { check(base, head); console.log('Dependency-only patch/minor safety checks passed.'); }
+  try {
+    check(base, head);
+    if (reportDecision) {
+      const { appendFileSync } = require('node:fs');
+      if (!['version-update:semver-patch', 'version-update:semver-minor'].includes(process.env.UPDATE_TYPE)) {
+        requireReview('Dependabot did not identify a patch or minor update');
+      }
+      if (reviewReasons.size) {
+        const message = 'Manual review required. Auto-merge skipped. ' + [...reviewReasons].join('. ') + '.';
+        console.log('::notice::' + message);
+        appendFileSync(process.env.GITHUB_STEP_SUMMARY, message + '\n');
+      } else {
+        appendFileSync(process.env.GITHUB_OUTPUT, 'eligible=true\n');
+      }
+    }
+    if (!reviewReasons.size) console.log('Dependency-only patch/minor safety checks passed.');
+  }
   catch (error) { console.error(`Automatic dependency merge blocked: ${error.message}`); process.exitCode = 1; }
 }
 module.exports = { safeVersion, manifest, workflow, check };

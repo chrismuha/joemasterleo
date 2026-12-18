@@ -28,15 +28,6 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Restrict automatic merges to patch and minor updates
-        env:
-          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
-        run: |
-          case "$UPDATE_TYPE" in
-            version-update:semver-patch|version-update:semver-minor) ;;
-            *) echo "This update requires manual review."; exit 1 ;;
-          esac
-
       - name: Checkout trusted base safety checks
         uses: actions/checkout@v7
         with:
@@ -45,14 +36,17 @@ jobs:
           persist-credentials: false
 
       - name: Verify dependency-only changes and reject regressions
+        id: safety
         env:
+          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           node --test .github/scripts/check-dependency-update.test.cjs
-          node .github/scripts/check-dependency-update.cjs "$BASE_SHA" "$HEAD_SHA"
+          node .github/scripts/check-dependency-update.cjs "$BASE_SHA" "$HEAD_SHA" --github-actions
 
       - name: Wait for successful build
+        if: steps.safety.outputs.eligible == 'true'
         shell: bash
         run: |
           for attempt in {1..120}; do
@@ -86,6 +80,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
       - name: Merge tested commit and delete branch
+        if: steps.safety.outputs.eligible == 'true'
         shell: bash
         run: |
           current_base="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"

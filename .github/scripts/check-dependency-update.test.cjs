@@ -85,3 +85,29 @@ test('conflicting lockfile changes block merging without modifying the checkout'
     assert.equal(git('rev-parse', 'HEAD'), update);
   });
 });
+
+test('workflow permits only checked updates and keeps review separate from errors', () => {
+  withRepository(({ base, commit, lock, dir }) => {
+    const { readFileSync } = require('node:fs');
+    const decide = (head, type = 'version-update:semver-patch') => {
+      const output = join(dir, '.git', 'output');
+      const summary = join(dir, '.git', 'summary');
+      writeFileSync(output, '');
+      writeFileSync(summary, '');
+      execFileSync(process.execPath, [join(__dirname, 'check-dependency-update.cjs'), base, head, '--github-actions'], {
+        cwd: dir, stdio: 'pipe',
+        env: { ...process.env, UPDATE_TYPE: type, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary },
+      });
+      return [readFileSync(output, 'utf8').trim(), readFileSync(summary, 'utf8')];
+    };
+    const patch = commit('package-lock.json', lock('1.0.1'));
+    assert.deepEqual(decide(patch), ['eligible=true', '']);
+    assert.equal(decide(patch, '')[0], '');
+    assert.equal(decide(patch, 'version-update:semver-major')[0], '');
+    const major = commit('package-lock.json', lock('2.0.0'));
+    const [output, summary] = decide(major);
+    assert.equal(output, '');
+    assert.match(summary, /Major version change requires review/);
+    assert.throws(() => decide(commit('app.js', 'modified')), /Unrelated file/);
+  });
+});
