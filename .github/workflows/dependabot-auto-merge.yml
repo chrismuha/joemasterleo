@@ -42,7 +42,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          node --test .github/scripts/check-dependency-update.test.cjs
+          node --test .github/scripts/check-dependency-update.test.cjs .github/scripts/dependabot-base-state.test.cjs
           node .github/scripts/check-dependency-update.cjs "$BASE_SHA" "$HEAD_SHA" --github-actions
 
       - name: Wait for successful build
@@ -85,8 +85,9 @@ jobs:
         run: |
           current_base="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
           if [[ "$current_base" != "$BASE_SHA" ]]; then
-            echo "Main changed after this update was checked; wait for a rebase and new CI."
-            exit 1
+            echo "::notice::Automatic merge deferred: main changed after CI. Refresh this PR and run fresh checks before merging."
+            echo "Automatic merge deferred: main changed after CI. The pull request remains open for a rebase and fresh checks." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
           for attempt in {1..5}; do
             echo "Merge attempt $attempt of 5"
