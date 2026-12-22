@@ -17,3 +17,5 @@ Blocked updates remain open for manual review. Security alerts remain available.
 Use `npm ci` with a valid npm lockfile for routine installs. Do not rewrite manifests
 or lockfiles, bypass safety checks, or downgrade dependencies to make installs pass.
 Repositories that do not already auto-merge updates retain that behavior.
+
+When main advances after an update was tested, automatic merging is deferred with a notice instead of failing a successful build. The exact-base and exact-head protections remain in place. Refresh the PR against current main and require fresh Code Quality results before merging. Compatible npm patch/minor updates are grouped to reduce competing merge attempts.
