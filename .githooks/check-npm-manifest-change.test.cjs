@@ -1,0 +1,31 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync, execFileSync } = require('node:child_process');
+const helper = path.join(__dirname, 'check-npm-manifest-change.cjs');
+test('allow application version and DMG presentation-only changes while rejecting dependency and other manifest changes', t => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'mcr-manifest-guard-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const git=(...args)=>execFileSync('git',['-c','core.hooksPath=/dev/null',...args],{cwd:root,encoding:'utf8'}).trim();
+  git('init','-q');git('config','user.name','Guard Test');git('config','user.email','guard@example.invalid');
+  const pkg={name:'app',version:'1.4.1',build:{dmg:{icon:'custom.icns'}},dependencies:{example:'1.0.0'}};
+  const lock={name:'app',version:'1.4.1',lockfileVersion:3,packages:{'':{name:'app',version:'1.4.1'},'node_modules/example':{version:'1.0.0',integrity:'unchanged'}}};
+  fs.mkdirSync(path.join(root,'nested'));
+  const write=(file,data)=>fs.writeFileSync(path.join(root,file),JSON.stringify(data));
+  write('package.json',pkg);write('package-lock.json',lock);write('nested/package.json',pkg);git('add','.');git('commit','-qm','Initial fixture');const base=git('rev-parse','HEAD');
+  function check(expected){git('add','-A');git('commit','--allow-empty','-qm','Fixture change');const head=git('rev-parse','HEAD');const result=spawnSync(process.execPath,[helper,base,head],{cwd:root,encoding:'utf8'});assert.equal(result.status,expected,result.stderr);}
+  write('package.json',{...pkg,version:'1.4.2'});write('package-lock.json',{...lock,version:'1.4.2',packages:{...lock.packages,'':{...lock.packages[''],version:'1.4.2'}}});check(0);
+  write('package.json',{...pkg,build:{dmg:{icon:null,window:{width:740,height:416}}}});check(0);
+  write('package.json',{...pkg,build:{...pkg.build,afterPack:'new-script.js'}});check(1);
+  write('package.json',{...pkg,build:{dmg:{...pkg.build.dmg,sign:true}}});check(1);
+  write('package.json',{...pkg,dependencies:{example:'2.0.0'}});check(1);
+  write('package.json',pkg);write('package-lock.json',{...lock,packages:{...lock.packages,'node_modules/example':{version:'1.0.1'}}});check(1);
+  write('package-lock.json',lock);write('package.json',{...pkg,scripts:{install:'new command'}});check(1);
+  write('package.json',pkg);write('nested/package.json',{...pkg,dependencies:{example:'2.0.0'}});check(1);
+  fs.rmSync(path.join(root,'nested/package.json'));check(1);
+  write('nested/package.json',pkg);fs.writeFileSync(path.join(root,'package.json'),'{invalid');check(1);
+  write('package.json',pkg);check(0);
+  const result=spawnSync(process.execPath,[helper,'0'.repeat(40),git('rev-parse','HEAD')],{cwd:root});assert.equal(result.status,1);
+});

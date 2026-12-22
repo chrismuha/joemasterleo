@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+
+# Dependency changes must reach main through a pull request so Code Quality
+# can validate them before merge. Set MCR_ALLOW_DEPENDENCY_MAIN_PUSH=1 only
+# for an intentional, reviewed emergency push.
+[ "${MCR_ALLOW_DEPENDENCY_MAIN_PUSH:-0}" = "1" ] && exit 0
+
+zero_sha="0000000000000000000000000000000000000000"
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$remote_ref" = "refs/heads/main" ] || continue
+  [ "$local_sha" != "$zero_sha" ] || continue
+
+  # Compare the pushed trees; application version and DMG presentation metadata alone needs no dependency review.
+  if ! node "$(dirname "$0")/check-npm-manifest-change.cjs" "$remote_sha" "$local_sha"; then
+    cat >&2 <<'EOF'
+Blocked: this direct push changes npm manifest content beyond application version and DMG presentation metadata on main.
+Push the commit to a branch and merge it only after Code Quality passes.
+For a reviewed emergency only, retry with MCR_ALLOW_DEPENDENCY_MAIN_PUSH=1.
+EOF
+    exit 1
+  fi
+done
+
+exit 0
