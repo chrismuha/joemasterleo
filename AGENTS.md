@@ -72,6 +72,14 @@ Only monitor jobs, downloads, installs, devices, or other ongoing work when the 
 - A requested build authorizes replacing the superseded installers in each of the project's existing app updates locations. Follow the App updates replacement procedure below. Keep the project archive and MCR Utilities as versioned installer history.
 - After the requested build and installer delivery succeed, commit and push the completed project changes to `main`, then verify that the remote `main` contains the delivered source. A build request does not authorize GitHub release publication or a version change. Keep a prepared GitHub release unpublished unless publication is explicitly requested.
 
+## Release-note accuracy and consolidation
+
+- Review the actual source and release history since the preceding released version before describing a feature as new. A feature already present in an earlier release must be described as improved or fixed, with the specific completed behavior, rather than added again.
+- Describe each feature's net completed behavior for the pending release. Combine its initial implementation and refinements made before that release into one coherent entry or a small set of distinct outcomes. Do not narrate an added-then-fixed development sequence as separate release accomplishments.
+- Include only implemented and verified changes. Keep unresolved findings and planned work out of completed release notes; maintain them in the appropriate issue or Help content instead.
+- Reconcile current in-program notes, changelogs, and matching GitHub release notes against the same completed change set. Preserve distinct changes and historical release content, versions, and dates. Remove duplicate current entries only after verifying that the preceding release already included the claimed behavior.
+- Apply each destination's existing presentation rules: meaningful alphabetical categories and bullets in the program, and a single alphabetical bullet list on GitHub. Preparing accurate notes does not authorize a version change, build, push, or release publication.
+
 ## Current version and release-note policy
 
 This policy applies throughout this workspace and its child repositories. It supersedes conflicting older instructions below, including automatic version increments and historical instructions claiming precedence.
