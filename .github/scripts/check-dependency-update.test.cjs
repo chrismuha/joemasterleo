@@ -111,3 +111,23 @@ test('workflow permits only checked updates and keeps review separate from error
     assert.throws(() => decide(commit('app.js', 'modified')), /Unrelated file/);
   });
 });
+
+test('pinned action changes require review without reporting a broken update', () => {
+  withRepository(({ base, commit, dir, run }) => {
+    const { readFileSync } = require('node:fs');
+    mkdirSync(join(dir, '.github', 'workflows'), { recursive: true });
+    const before = 'steps:\n  - uses: actions/example@' + 'a'.repeat(40) + ' # v3\n';
+    const start = commit('.github/workflows/test.yml', before);
+    const update = commit('.github/workflows/test.yml', before.replace('a'.repeat(40), 'b'.repeat(40)));
+    assert.throws(() => run(start, update), /verified upstream release review/);
+    const output = join(dir, '.git', 'pinned-output'), summary = join(dir, '.git', 'pinned-summary');
+    writeFileSync(output, ''); writeFileSync(summary, '');
+    execFileSync(process.execPath, [join(__dirname, 'check-dependency-update.cjs'), start, update, '--github-actions'], {
+      cwd: dir, stdio: 'pipe', env: { ...process.env, UPDATE_TYPE: 'version-update:semver-minor', GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary },
+    });
+    assert.equal(readFileSync(output, 'utf8'), '');
+    assert.match(readFileSync(summary, 'utf8'), /Manual review required.*verified upstream release review/);
+    const changed = commit('.github/workflows/test.yml', before.replace('a'.repeat(40), 'b'.repeat(40)) + '  - run: untrusted\n');
+    assert.throws(() => run(start, changed));
+  });
+});

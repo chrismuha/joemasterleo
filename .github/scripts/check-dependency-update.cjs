@@ -49,7 +49,9 @@ function workflow(before, after) {
   assert.equal(a.length, b.length, 'Action steps changed');
   for (let i = 0; i < a.length; i++) {
     assert.equal(a[i][2], b[i][2], 'Action identity changed');
-    safeVersion(a[i][3], b[i][3]);
+    if (a[i][3] !== b[i][3] && (/^[a-f0-9]{40}$/.test(a[i][3]) || /^[a-f0-9]{40}$/.test(b[i][3]))) {
+      requireReview('Pinned action commit change requires verified upstream release review');
+    } else safeVersion(a[i][3], b[i][3]);
   }
   const normalize = text => text.replace(/^(\s*(?:-\s*)?uses:\s*)([^\s@]+)@([^\s#]+)(.*)$/gm, '$1$2@VERSION$4');
   assert.equal(normalize(before), normalize(after), 'Non-version workflow changes require review');
