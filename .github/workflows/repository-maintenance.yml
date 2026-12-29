@@ -1,0 +1,13 @@
+name: Repository maintenance fallback
+on:
+  issue_comment:
+    types: [created]
+  pull_request:
+    types: [closed]
+permissions:
+  actions: write
+  contents: write
+  pull-requests: read
+jobs:
+  maintenance:
+    uses: chrismuha/.github/.github/workflows/repository-maintenance-operations.yml@2fde991a123090e3758aae483a21b22cf6f91324
