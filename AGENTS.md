@@ -72,6 +72,12 @@ Only monitor jobs, downloads, installs, devices, or other ongoing work when the 
 - A requested build authorizes replacing the superseded installers in each of the project's existing app updates locations. Follow the App updates replacement procedure below. Keep the project archive and MCR Utilities as versioned installer history.
 - After the requested build and installer delivery succeed, commit and push the completed project changes to `main`, then verify that the remote `main` contains the delivered source. A build request does not authorize GitHub release publication or a version change. Keep a prepared GitHub release unpublished unless publication is explicitly requested.
 
+## README content and editing authorization
+
+- Never create, modify, rewrite, reformat, rename, or remove README files unless the user explicitly requests that README change for the current work. Requests for features, fixes, documentation, release notes, builds, version changes, commits, or pushes do not by themselves authorize README edits.
+- Program README files must contain only the program description. Keep setup instructions, development details, usage guides, changelogs, release notes, badges, and other content in their appropriate separate files. This content standard does not authorize cleaning up an existing README without an explicit request.
+- Preserve the existing description and any unrelated user work when an authorized README edit is narrower than a full rewrite. Do not automatically update a README as part of another workflow.
+
 ## Release-note accuracy and consolidation
 
 - Review the actual source and release history since the preceding released version before describing a feature as new. A feature already present in an earlier release must be described as improved or fixed, with the specific completed behavior, rather than added again.
