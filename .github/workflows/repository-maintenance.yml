@@ -7,7 +7,7 @@ on:
 permissions:
   actions: write
   contents: write
-  pull-requests: read
+  pull-requests: write
 jobs:
   maintenance:
-    uses: chrismuha/.github/.github/workflows/repository-maintenance-operations.yml@2fde991a123090e3758aae483a21b22cf6f91324
+    uses: chrismuha/.github/.github/workflows/repository-maintenance-operations.yml@589eb0080ff312d071a7fbd728a629ced8f05802
