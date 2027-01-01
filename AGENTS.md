@@ -1,3 +1,7 @@
+## No pull request creation
+
+- Never create or open a pull request for repository work. A push request authorizes validated work to be pushed directly to `main`; it does not authorize creating a pull request. Keep existing tests, security checks, Code Quality, and branch protections. If direct pushing is blocked, report the blocker without opening a pull request or bypassing protections. Existing pull requests may be inspected or resolved only within the user's authorized task.
+
 ## Monitor only on request
 
 Only monitor jobs, downloads, installs, devices, or other ongoing work when the user explicitly asks for monitoring or asks you to wait for a specific outcome. This applies to every task, workspace, and tool. A request to start background work authorizes starting it and confirming that it started. Leave periodic checks, status updates, and monitoring schedules for an explicit request. For a one-time status question, check once and report the result. Background work can continue independently.
@@ -168,5 +172,5 @@ This policy applies throughout this workspace and its child repositories. It sup
 
 ## Shared push guard
 
-- Maintain and enable the portable `.githooks` guard in each checkout. Application version and DMG presentation-only changes may push directly when pushing is authorized. Dependencies, install scripts, signing settings, and other manifest changes retain their reviewed-pull-request and Code Quality requirements. Never bypass the guard simply to complete a routine push.
+- Maintain and enable the portable `.githooks` guard in each checkout. Do not create or open pull requests. When pushing is authorized, validate the completed changes and push directly to `main`. Preserve regression checks, security checks, Code Quality, and remote branch protections. If a guard or remote rule blocks a direct push, report the specific blocker; do not open a pull request or bypass protections.
 <!-- shared-cross-repository-guidance:end -->
